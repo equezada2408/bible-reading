@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bible Reading Together</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#faf6ef">
+<meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#faf6ef;--card:#fff;--ink:#2b2622;--mut:#8a7f73;--or:#e8892b;--orl:#fdebd3;--red:#c8372d;--blue:#3a8fd9;--ok:#5f9b6b;--line:#eadfce}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1916;--card:#26221e;--ink:#f1e9de;--mut:#a39888;--orl:#3a2a17;--line:#3a342d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Georgia,serif;font-weight:600;margin:.2em 0}h1{font-size:28px}h2{font-size:21px;margin-top:28px}
+main{max-width:640px;margin:0 auto;padding:20px 16px}.muted{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.card.today{border-color:var(--or);box-shadow:0 0 0 2px var(--orl)}.card.done{background:color-mix(in srgb,var(--ok) 9%,var(--card))}
+.card header{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}.card header span{color:var(--mut);font-size:14px;flex:1}.card header em{color:var(--ok);font-style:normal;font-size:13px;font-weight:600}
+.row{display:flex;align-items:center;gap:12px;padding:12px 4px;min-height:48px;border-top:1px solid var(--line);cursor:pointer}
+.row input{width:26px;height:26px;accent-color:var(--or);flex:none}.row .ref{flex:1;font-size:17px}.row.on .ref{color:var(--mut);text-decoration:line-through}
+i.d{color:var(--red);font-style:normal}i.b{color:var(--blue);font-style:normal}
+.bar{height:12px;border-radius:9px;background:var(--orl);overflow:hidden}.bar>div{height:100%;background:var(--or);border-radius:9px;transition:width .4s}
+.big{font:600 52px/1 Georgia,serif}.stats{display:flex;gap:10px}.stats>div{flex:1;text-align:center}.stats b{display:block;font:600 24px Georgia,serif}
+button,.btn{font:inherit;border:0;border-radius:14px;padding:14px 18px;background:var(--or);color:#fff;font-weight:600;width:100%;cursor:pointer}
+button.ghost{background:var(--orl);color:var(--ink)}button.sm{width:auto;padding:8px 14px;font-size:14px}
+input[type=text],input[type=email],input[type=password],textarea{width:100%;font:inherit;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);margin:6px 0}
+details{margin-top:8px}summary{color:var(--mut);font-size:14px;cursor:pointer}textarea{min-height:80px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:var(--mut);border-radius:0;padding:12px 4px;font-size:13px;font-weight:500}nav button.on{color:var(--or);font-weight:700}
+.chips{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}.chips button{width:auto;padding:8px 14px;font-size:14px;background:var(--orl);color:var(--ink)}.chips button.on{background:var(--or);color:#fff}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.cal div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14px;background:var(--card);border:1px solid var(--line)}
+.cal .c-done{background:var(--ok);color:#fff;border-color:var(--ok)}.cal .c-part{border:2px solid var(--or)}.cal .c-miss{background:var(--orl)}.cal .c-now{outline:2px solid var(--ink)}.cal .hd{border:0;background:none;color:var(--mut);aspect-ratio:auto;font-size:12px}.cal div[data-jump]{cursor:pointer}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.3s}#toast.on{opacity:1}
+.top{display:flex;justify-content:space-between;align-items:center}.legend{font-size:13px;color:var(--mut)}
+</style></head><body><div id="app"></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="schedule.js"></script><script src="config.js"></script>
+<script>
+const sb=supabase.createClient(CONFIG.url,CONFIG.anonKey);
+const{ITEMS,DAYS,START}=SCHEDULE,N=ITEMS.length,LAST=Math.ceil(N/2);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=d=>d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+const S={user:null,name:"",share:true,done:new Set(),notes:{},tab:"today",filter:"all",group:null,mode:"in",msg:""};
+const todayN=()=>{const t=new Date();t.setHours(0,0,0,0);return Math.round((t-START)/864e5)+1};
+const dayDone=d=>d.a.length>0&&d.a.every(i=>S.done.has(i));
+const mark=m=>m==="d"?'<i class="d" title="Historical overview of Israel">◆</i>':m==="b"?'<i class="b" title="Growth of the Christian congregation">●</i>':"";
+function toast(t){const e=$("#toast");e.textContent=t;e.className="on";setTimeout(()=>e.className="",2500)}
+function streaks(){const t=Math.min(todayN(),LAST);let run=0,best=0,cur=0;
+ for(let n=1;n<=t;n++){if(dayDone(DAYS[n-1])){run++;best=Math.max(best,run)}else run=0}
+ let n=t;if(n>=1&&!dayDone(DAYS[n-1]))n--;while(n>=1&&dayDone(DAYS[n-1])){cur++;n--}return{cur,best}}
+function row(i){const on=S.done.has(i);return`<label class="row ${on?"on":""}"><input type="checkbox" data-i="${i}" ${on?"checked":""}><span class="ref">${esc(ITEMS[i].ref)}</span>${mark(ITEMS[i].m)}</label>`}
+function card(d){const done=dayDone(d),nt=S.notes[d.n];
+ return`<article class="card ${done?"done":""} ${d.n===todayN()?"today":""}" id="day${d.n}"><header><b>Day ${d.n}</b><span>${fmt(d.date)}</span>${done?"<em>✓ Both complete</em>":""}</header>`+
+ (d.a.length?d.a.map(row).join(""):'<p class="muted">Catch-up &amp; review day — no new reading.</p>')+
+ `<details ${nt?"open":""}><summary>${nt?"My private note":"Add a private note"}</summary><textarea data-note="${d.n}" placeholder="Only you can see this…">${esc(nt||"")}</textarea></details></article>`}
+function viewAuth(){const up=S.mode==="up";return`<main><h1>Bible Reading Together</h1><p class="muted">Read the whole Bible in six months — your progress is yours alone.</p>
+<form class="card" id="auth">${up?'<input type="text" name="name" placeholder="Display name" required maxlength="30">':""}
+<input type="email" name="email" placeholder="Email" autocomplete="email" required><input type="password" name="pw" placeholder="Password (6+ characters)" minlength="6" autocomplete="${up?"new":"current"}-password" required>
+<p class="muted" style="color:var(--red)">${esc(S.msg)}</p><button>${up?"Create account":"Log in"}</button></form>
+<p style="text-align:center"><a href="#" data-act="mode">${up?"Have an account? Log in":"New here? Create an account"}</a></p></main>`}
+function viewToday(){const c=S.done.size,pct=Math.round(c/N*100),n=todayN(),k=streaks();
+ const nxt=[...Array(N).keys()].find(i=>!S.done.has(i));
+ const msg=c===N?"You finished the Bible! 🎉":c===0?"Ready when you are.":pct<50?"You’re making great progress!":"Wonderful — keep going!";
+ const dn=Math.min(Math.max(n,1),DAYS.length);
+ return`<main><p class="muted">${n<1?"Your plan begins "+fmt(START):n>DAYS.length?"Plan complete":"Day "+n+" of "+DAYS.length}</p><h1>Hello, ${esc(S.name)}</h1><p>${msg}</p>
+ <div class="card"><div class="big">${pct}%</div><div class="bar" style="margin:12px 0"><div style="width:${pct}%"></div></div>
+ <div class="stats"><div><b>${c}</b><span class="muted">completed</span></div><div><b>${N-c}</b><span class="muted">remaining</span></div><div><b>${k.cur}</b><span class="muted">day streak</span></div><div><b>${k.best}</b><span class="muted">best streak</span></div></div></div>
+ ${nxt!==undefined?`<button data-jump="${Math.floor(nxt/2)+1}">Continue reading →</button>`:""}
+ <h2>${n>=1?"Today":"First day"}</h2>${card(DAYS[dn-1])}<p class="legend"><i class="d" style="font-style:normal">◆</i> Historical overview of Israel &nbsp; <i class="b" style="font-style:normal">●</i> Growth of the Christian congregation</p></main>`}
+function viewSched(){const f=S.filter;let h="",cm="";
+ for(const d of DAYS){const done=dayDone(d);if(f==="done"&&!done)continue;if(f==="todo"&&(done||!d.a.length))continue;
+  const m=d.date.toLocaleDateString(undefined,{month:"long",year:"numeric"});if(m!==cm){h+=`<h2>${m}</h2>`;cm=m}h+=card(d)}
+ return`<main><div class="top"><h1>Schedule</h1><button class="sm ghost" data-jump="${Math.min(Math.max(todayN(),1),DAYS.length)}">Today</button></div>
+ <div class="chips">${[["all","All"],["todo","Incomplete"],["done","Completed"]].map(([k,l])=>`<button data-filter="${k}" class="${f===k?"on":""}">${l}</button>`).join("")}</div>${h||'<p class="muted">Nothing here yet.</p>'}</main>`}
+function viewCal(){const t=todayN();let h="",cm="",cells="";
+ const flush=()=>{if(cells)h+=`<h2>${cm}</h2><div class="cal">${"SMTWTFS".split("").map(x=>`<div class="hd">${x}</div>`).join("")}${cells}</div>`;cells=""};
+ for(const d of DAYS){const m=d.date.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  if(m!==cm){flush();cm=m;cells="<div class='hd'></div>".repeat(d.date.getDay())}
+  const some=d.a.some(i=>S.done.has(i)),cl=dayDone(d)?"c-done":some?"c-part":d.n<t&&d.a.length?"c-miss":"";
+  cells+=`<div class="${cl} ${d.n===t?"c-now":""}" data-jump="${d.n}">${d.date.getDate()}</div>`}
+ flush();return`<main><h1>Calendar</h1><p class="legend">Green = done · orange outline = partly · tinted = missed (catch up anytime) · plain = upcoming</p>${h}</main>`}
+function viewGroup(){const g=S.group;
+ return`<main><h1>Friends</h1><p class="muted">Only display names and overall percentages are shared — never notes or individual readings.</p>
+ <div class="card">${g?`<p><b>${g.length}</b> ${g.length===1?"person has":"people have"} joined.</p>`+g.map(p=>`<div style="margin:12px 0"><div class="top"><span>${esc(p.display_name)}${p.is_me?" (you)":""}</span><b>${Math.round(p.completed/N*100)}%</b></div><div class="bar"><div style="width:${p.completed/N*100}%"></div></div></div>`).join(""):'<p class="muted">Loading…</p>'}</div>
+ <h2>My account</h2><div class="card"><input type="text" id="nm" value="${esc(S.name)}" maxlength="30"><button class="ghost" data-act="rename">Save display name</button>
+ <label class="row"><input type="checkbox" id="sh" ${S.share?"checked":""}><span>Show my percentage to friends</span></label><button data-act="out" style="margin-top:10px">Log out</button></div></main>`}
+function render(){const y=scrollY,a=$("#app");
+ if(!S.user){a.innerHTML=viewAuth();return}
+ const v={today:viewToday,sched:viewSched,cal:viewCal,group:viewGroup}[S.tab]();
+ a.innerHTML=v+`<nav>${[["today","Today"],["sched","Schedule"],["cal","Calendar"],["group","Friends"]].map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${l}</button>`).join("")}</nav>`;scrollTo(0,y)}
+async function load(){const u=S.user.id;
+ const[p,pr,nt]=await Promise.all([sb.from("profiles").select("display_name,share_progress").eq("id",u).maybeSingle(),sb.from("progress").select("idx").eq("user_id",u).limit(1000),sb.from("notes").select("day,note").eq("user_id",u)]);
+ S.name=p.data?.display_name||S.user.email.split("@")[0];S.share=p.data?.share_progress??true;
+ S.done=new Set((pr.data||[]).map(r=>r.idx));S.notes={};(nt.data||[]).forEach(r=>S.notes[r.day]=r.note);
+ if(pr.error)toast("Could not load progress");render();loadGroup()}
+async function loadGroup(){const{data}=await sb.rpc("group_stats");S.group=data||[];if(S.tab==="group")render()}
+async function toggle(i,on){on?S.done.add(i):S.done.delete(i);render();
+ const q=on?sb.from("progress").upsert({user_id:S.user.id,idx:i}):sb.from("progress").delete().eq("user_id",S.user.id).eq("idx",i);
+ const{error}=await q;if(error){on?S.done.delete(i):S.done.add(i);render();toast("Couldn’t save — check your connection")}}
+function jump(n){S.tab="sched";S.filter="all";render();const e=$("#day"+n);if(e)scrollTo({top:e.getBoundingClientRect().top+scrollY-12})}
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab],[data-filter],[data-jump],[data-act]");if(!t)return;
+ const d=t.dataset;if(d.tab){S.tab=d.tab;render();scrollTo(0,0);if(d.tab==="group")loadGroup()}
+ else if(d.filter){S.filter=d.filter;render()}else if(d.jump)jump(+d.jump);
+ else if(d.act==="mode"){e.preventDefault();S.mode=S.mode==="up"?"in":"up";S.msg="";render()}
+ else if(d.act==="out")await sb.auth.signOut();
+ else if(d.act==="rename"){const n=$("#nm").value.trim();if(!n)return;const{error}=await sb.from("profiles").upsert({id:S.user.id,display_name:n,share_progress:S.share});
+  if(error)return toast("Couldn’t save");S.name=n;toast("Saved");loadGroup()}});
+document.addEventListener("change",async e=>{const t=e.target;
+ if(t.dataset.i!==undefined)toggle(+t.dataset.i,t.checked);
+ else if(t.id==="sh"){S.share=t.checked;await sb.from("profiles").upsert({id:S.user.id,display_name:S.name,share_progress:S.share});loadGroup()}
+ else if(t.dataset.note){const n=+t.dataset.note,v=t.value.trim();S.notes[n]=v;
+  const{error}=v?await sb.from("notes").upsert({user_id:S.user.id,day:n,note:v,updated_at:new Date().toISOString()}):await sb.from("notes").delete().eq("user_id",S.user.id).eq("day",n);
+  toast(error?"Couldn’t save note":"Note saved")}});
+document.addEventListener("submit",async e=>{if(e.target.id!=="auth")return;e.preventDefault();
+ const f=new FormData(e.target),email=f.get("email"),password=f.get("pw");S.msg="";
+ const r=S.mode==="up"?await sb.auth.signUp({email,password,options:{data:{display_name:f.get("name")}}}):await sb.auth.signInWithPassword({email,password});
+ if(r.error)S.msg=r.error.message;else if(S.mode==="up"&&!r.data.session){S.msg="Check your email to confirm, then log in.";S.mode="in"}
+ if(S.msg)render()});
+let loaded=null;
+sb.auth.onAuthStateChange((ev,s)=>{S.user=s?.user||null;
+ if(S.user){if(loaded!==S.user.id){loaded=S.user.id;setTimeout(load,0)}}
+ else{loaded=null;Object.assign(S,{done:new Set(),notes:{},group:null,tab:"today",name:""});render()}});
+render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+</script></body></html>
