@@ -28,9 +28,10 @@ nav button{background:none;color:var(--mut);border-radius:0;padding:12px 4px;fon
 .cal .c-done{background:var(--ok);color:#fff;border-color:var(--ok)}.cal .c-part{border:2px solid var(--or)}.cal .c-miss{background:var(--orl)}.cal .c-now{outline:2px solid var(--ink)}.cal .hd{border:0;background:none;color:var(--mut);aspect-ratio:auto;font-size:12px}.cal div[data-jump]{cursor:pointer}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.3s}#toast.on{opacity:1}
 .top{display:flex;justify-content:space-between;align-items:center}.legend{font-size:13px;color:var(--mut)}
+.sum p{font-size:15px;margin:8px 0}.sum b{font-weight:600}
 </style></head><body><div id="app"></div><div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="schedule.js"></script><script src="config.js"></script>
+<script src="schedule.js"></script><script src="summaries.js"></script><script src="config.js"></script>
 <script>
 const sb=supabase.createClient(CONFIG.url,CONFIG.anonKey);
 const{ITEMS,DAYS,START}=SCHEDULE,N=ITEMS.length,LAST=Math.ceil(N/2);
@@ -46,10 +47,11 @@ function streaks(){const t=Math.min(todayN(),LAST);let run=0,best=0,cur=0;
  for(let n=1;n<=t;n++){if(dayDone(DAYS[n-1])){run++;best=Math.max(best,run)}else run=0}
  let n=t;if(n>=1&&!dayDone(DAYS[n-1]))n--;while(n>=1&&dayDone(DAYS[n-1])){cur++;n--}return{cur,best}}
 function row(i){const on=S.done.has(i);return`<label class="row ${on?"on":""}"><input type="checkbox" data-i="${i}" ${on?"checked":""}><span class="ref">${esc(ITEMS[i].ref)}</span>${mark(ITEMS[i].m)}</label>`}
+function sumBlock(d){const h=d.a.filter(i=>SUMMARIES[ITEMS[i].ref]).map(i=>`<p><b>${esc(ITEMS[i].ref)}</b><br>${esc(SUMMARIES[ITEMS[i].ref])}</p>`).join("");return h?`<details class="sum"><summary>What happens in these chapters</summary>${h}</details>`:""}
 function card(d){const done=dayDone(d),nt=S.notes[d.n];
  return`<article class="card ${done?"done":""} ${d.n===todayN()?"today":""}" id="day${d.n}"><header><b>Day ${d.n}</b><span>${fmt(d.date)}</span>${done?"<em>✓ Both complete</em>":""}</header>`+
  (d.a.length?d.a.map(row).join(""):'<p class="muted">Catch-up &amp; review day — no new reading.</p>')+
- `<details ${nt?"open":""}><summary>${nt?"My private note":"Add a private note"}</summary><textarea data-note="${d.n}" placeholder="Only you can see this…">${esc(nt||"")}</textarea></details></article>`}
+ sumBlock(d)+`<details ${nt?"open":""}><summary>${nt?"My private note":"Add a private note"}</summary><textarea data-note="${d.n}" placeholder="Only you can see this…">${esc(nt||"")}</textarea></details></article>`}
 function viewAuth(){const up=S.mode==="up";return`<main><h1>Bible Reading Together</h1><p class="muted">Read the whole Bible in six months — your progress is yours alone.</p>
 <form class="card" id="auth">${up?'<input type="text" name="name" placeholder="Display name" required maxlength="30">':""}
 <input type="email" name="email" placeholder="Email" autocomplete="email" required><input type="password" name="pw" placeholder="Password (6+ characters)" minlength="6" autocomplete="${up?"new":"current"}-password" required>
