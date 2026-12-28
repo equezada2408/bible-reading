@@ -33,7 +33,9 @@ const ctl=new T.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.minPo
 
 R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;scene.scale.x=-1;
 const sky=new T.Mesh(new T.SphereGeometry(900,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-fragmentShader:'varying vec3 d;void main(){gl_FragColor=vec4(mix(vec3(.84,.80,.71),vec3(.40,.58,.78),smoothstep(0.,.35,d.y)),1.);}'}));scene.add(sky);const es=new T.Scene();es.add(sky.clone());scene.environment=new T.PMREMGenerator(R).fromScene(es,0,1,1000).texture;
+fragmentShader:'varying vec3 d;void main(){gl_FragColor=vec4(mix(vec3(.84,.80,.71),vec3(.40,.58,.78),smoothstep(0.,.35,d.y)),1.);}'}));scene.add(sky);/* iPhone fix: same sky colours, built with a basic material because the custom sky shader rendered the lighting map black on iPhones */
+const eg=new T.SphereGeometry(900,32,16),ec=[],ep=eg.attributes.position;for(let i=0;i<ep.count;i++){const u=Math.min(1,Math.max(0,ep.getY(i)/900/.35)),k=u*u*(3-2*u);ec.push(.84+(.40-.84)*k,.80+(.58-.80)*k,.71+(.78-.71)*k)}
+eg.setAttribute('color',new T.Float32BufferAttribute(ec,3));const es=new T.Scene();es.add(new T.Mesh(eg,new T.MeshBasicMaterial({side:T.BackSide,vertexColors:true})));scene.environment=new T.PMREMGenerator(R).fromScene(es,0,1,1000).texture;
 scene.add(new T.HemisphereLight('#fff0da','#8a6440',.35));
 const sun=new T.DirectionalLight('#ffd9a0',2);sun.position.set(55,45,20);sun.castShadow=true;R.shadowMap.type=T.PCFSoftShadowMap;
 Object.assign(sun.shadow.camera,{left:-70,right:70,top:50,bottom:-50,far:250});sun.shadow.mapSize.setScalar(2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.05;scene.add(sun);
