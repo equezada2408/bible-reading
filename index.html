@@ -29,16 +29,20 @@ nav button{background:none;color:var(--mut);border-radius:0;padding:12px 4px;fon
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.3s}#toast.on{opacity:1}
 .top{display:flex;justify-content:space-between;align-items:center}.legend{font-size:13px;color:var(--mut)}
 .sum p{font-size:15px;margin:8px 0}.sum b{font-weight:600}
+#viewer{position:fixed;inset:0;height:100%;height:100dvh;z-index:1000;background:#120f0c;display:flex;flex-direction:column;overscroll-behavior:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.vbar{display:flex;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#1c1713;border-bottom:1px solid #3a2f22}
+.vback{width:auto;padding:10px 16px;font-size:15px;white-space:nowrap}.vt{min-width:0;color:#f1e9de;font:600 16px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#viewer iframe{flex:1;width:100%;border:0;display:block;margin-bottom:env(safe-area-inset-bottom);background:#120f0c}
 </style></head><body><div id="app"></div><div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="schedule.js"></script><script src="summaries.js"></script><script src="config.js"></script>
+<script src="schedule.js"></script><script src="summaries.js"></script><script src="research.js"></script><script src="config.js"></script>
 <script>
 const sb=supabase.createClient(CONFIG.url,CONFIG.anonKey);
 const{ITEMS,DAYS,START}=SCHEDULE,N=ITEMS.length,LAST=Math.ceil(N/2);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=d=>d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
-const S={user:null,name:"",share:true,done:new Set(),notes:{},tab:"today",filter:"all",group:null,mode:"in",msg:""};
+const S={scroll:{},user:null,name:"",share:true,done:new Set(),notes:{},tab:"today",filter:"all",group:null,mode:"in",msg:""};
 const todayN=()=>{const t=new Date();t.setHours(0,0,0,0);return Math.round((t-START)/864e5)+1};
 const dayDone=d=>d.a.length>0&&d.a.every(i=>S.done.has(i));
 const mark=m=>m==="d"?'<i class="d" title="Historical overview of Israel">◆</i>':m==="b"?'<i class="b" title="Growth of the Christian congregation">●</i>':"";
@@ -83,10 +87,18 @@ function viewGroup(){const g=S.group;
  <div class="card">${g?`<p><b>${g.length}</b> ${g.length===1?"person has":"people have"} joined.</p>`+g.map(p=>`<div style="margin:12px 0"><div class="top"><span>${esc(p.display_name)}${p.is_me?" (you)":""}</span><b>${Math.round(p.completed/N*100)}%</b></div><div class="bar"><div style="width:${p.completed/N*100}%"></div></div></div>`).join(""):'<p class="muted">Loading…</p>'}</div>
  <h2>My account</h2><div class="card"><input type="text" id="nm" value="${esc(S.name)}" maxlength="30"><button class="ghost" data-act="rename">Save display name</button>
  <label class="row"><input type="checkbox" id="sh" ${S.share?"checked":""}><span>Show my percentage to friends</span></label><button data-act="out" style="margin-top:10px">Log out</button></div></main>`}
+function viewResearch(){return`<main><h1>Additional Research</h1><p class="muted">Projects that go deeper into the Bible’s accounts. More will be added over time.</p>`+RESEARCH.map(p=>`<article class="card"><h3 style="margin:0 0 4px">${esc(p.title)}</h3><p style="margin:4px 0">${esc(p.desc)}</p><p class="muted">Related scriptures: ${esc(p.scriptures)}</p><button data-open="${esc(p.id)}">Open</button></article>`).join("")+`</main>`}
+let viewerOpen=false;
+function openProject(id){const p=RESEARCH.find(x=>x.id===id);if(!p||viewerOpen)return;viewerOpen=true;
+ const v=document.createElement("div");v.id="viewer";
+ v.innerHTML=`<div class="vbar"><button class="vback" data-act="closeproj">← Back to Research</button><span class="vt">${esc(p.title)}</span></div><iframe title="${esc(p.title)}" src="${esc(p.file)}"></iframe>`;
+ document.body.appendChild(v);history.pushState({r:1},"")}
+function closeProject(fromPop){const v=$("#viewer");if(!v)return;v.remove();viewerOpen=false;if(!fromPop&&history.state&&history.state.r)history.back()}
+window.addEventListener("popstate",()=>{if(viewerOpen)closeProject(true)});
 function render(){const y=scrollY,a=$("#app");
  if(!S.user){a.innerHTML=viewAuth();return}
- const v={today:viewToday,sched:viewSched,cal:viewCal,group:viewGroup}[S.tab]();
- a.innerHTML=v+`<nav>${[["today","Today"],["sched","Schedule"],["cal","Calendar"],["group","Friends"]].map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${l}</button>`).join("")}</nav>`;scrollTo(0,y)}
+ const v={today:viewToday,sched:viewSched,cal:viewCal,group:viewGroup,research:viewResearch}[S.tab]();
+ a.innerHTML=v+`<nav>${[["today","Today"],["sched","Schedule"],["cal","Calendar"],["group","Friends"],["research","Research"]].map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${l}</button>`).join("")}</nav>`;scrollTo(0,y)}
 async function load(){const u=S.user.id;
  const[p,pr,nt]=await Promise.all([sb.from("profiles").select("display_name,share_progress").eq("id",u).maybeSingle(),sb.from("progress").select("idx").eq("user_id",u).limit(1000),sb.from("notes").select("day,note").eq("user_id",u)]);
  S.name=p.data?.display_name||S.user.email.split("@")[0];S.share=p.data?.share_progress??true;
@@ -97,8 +109,10 @@ async function toggle(i,on){on?S.done.add(i):S.done.delete(i);render();
  const q=on?sb.from("progress").upsert({user_id:S.user.id,idx:i}):sb.from("progress").delete().eq("user_id",S.user.id).eq("idx",i);
  const{error}=await q;if(error){on?S.done.delete(i):S.done.add(i);render();toast("Couldn’t save — check your connection")}}
 function jump(n){S.tab="sched";S.filter="all";render();const e=$("#day"+n);if(e)scrollTo({top:e.getBoundingClientRect().top+scrollY-12})}
-document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab],[data-filter],[data-jump],[data-act]");if(!t)return;
- const d=t.dataset;if(d.tab){S.tab=d.tab;render();scrollTo(0,0);if(d.tab==="group")loadGroup()}
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab],[data-filter],[data-jump],[data-act],[data-open]");if(!t)return;
+ const d=t.dataset;if(d.tab){S.scroll[S.tab]=scrollY;S.tab=d.tab;render();scrollTo(0,S.scroll[d.tab]||0);if(d.tab==="group")loadGroup()}
+ else if(d.open)openProject(d.open)
+ else if(d.act==="closeproj")closeProject()
  else if(d.filter){S.filter=d.filter;render()}else if(d.jump)jump(+d.jump);
  else if(d.act==="mode"){e.preventDefault();S.mode=S.mode==="up"?"in":"up";S.msg="";render()}
  else if(d.act==="out")await sb.auth.signOut();
