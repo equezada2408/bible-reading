@@ -32,10 +32,14 @@ nav button{background:none;color:var(--mut);border-radius:0;padding:12px 4px;fon
 #viewer{position:fixed;inset:0;height:100%;height:100dvh;z-index:1000;background:#120f0c;display:flex;flex-direction:column;overscroll-behavior:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 .vbar{display:flex;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#1c1713;border-bottom:1px solid #3a2f22}
 .vback{width:auto;padding:10px 16px;font-size:15px;white-space:nowrap}.vt{min-width:0;color:#f1e9de;font:600 16px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#viewer.board{background:var(--bg);color:var(--ink)}
+.vbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.bwrap{max-width:640px;margin:0 auto;padding:12px 16px}.btext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.55}
+.bacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.bacts button.on{background:var(--or);color:#fff}
 #viewer iframe{flex:1;width:100%;border:0;display:block;margin-bottom:env(safe-area-inset-bottom);background:#120f0c}
 </style></head><body><div id="app"></div><div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="schedule.js"></script><script src="summaries.js"></script><script src="research.js"></script><script src="config.js"></script>
+<script src="schedule.js"></script><script src="summaries.js"></script><script src="research.js"></script><script src="board.js"></script><script src="config.js"></script>
 <script>
 const sb=supabase.createClient(CONFIG.url,CONFIG.anonKey);
 const{ITEMS,DAYS,START}=SCHEDULE,N=ITEMS.length,LAST=Math.ceil(N/2);
@@ -87,12 +91,13 @@ function viewGroup(){const g=S.group;
  <div class="card">${g?`<p><b>${g.length}</b> ${g.length===1?"person has":"people have"} joined.</p>`+g.map(p=>`<div style="margin:12px 0"><div class="top"><span>${esc(p.display_name)}${p.is_me?" (you)":""}</span><b>${Math.round(p.completed/N*100)}%</b></div><div class="bar"><div style="width:${p.completed/N*100}%"></div></div></div>`).join(""):'<p class="muted">Loading…</p>'}</div>
  <h2>My account</h2><div class="card"><input type="text" id="nm" value="${esc(S.name)}" maxlength="30"><button class="ghost" data-act="rename">Save display name</button>
  <label class="row"><input type="checkbox" id="sh" ${S.share?"checked":""}><span>Show my percentage to friends</span></label><button data-act="out" style="margin-top:10px">Log out</button></div></main>`}
-function viewResearch(){return`<main><h1>Additional Research</h1><p class="muted">Projects that go deeper into the Bible’s accounts. More will be added over time.</p>`+RESEARCH.map(p=>`<article class="card"><h3 style="margin:0 0 4px">${esc(p.title)}</h3><p style="margin:4px 0">${esc(p.desc)}</p><p class="muted">Related scriptures: ${esc(p.scriptures)}</p><button data-open="${esc(p.id)}">Open</button></article>`).join("")+`</main>`}
+function viewResearch(){return`<main><h1>Additional Research</h1><p class="muted">Projects that go deeper into the Bible’s accounts. More will be added over time.</p><article class="card today"><h3 style="margin:0 0 4px">Group Research Board</h3><p style="margin:4px 0">Share what you’ve researched with the group. Search entries, see who added them, and mark what helped you.</p><button data-open="board">Open the board</button></article>`+RESEARCH.map(p=>`<article class="card"><h3 style="margin:0 0 4px">${esc(p.title)}</h3><p style="margin:4px 0">${esc(p.desc)}</p><p class="muted">Related scriptures: ${esc(p.scriptures)}</p><button data-open="${esc(p.id)}">Open</button></article>`).join("")+`</main>`}
 let viewerOpen=false;
-function openProject(id){const p=RESEARCH.find(x=>x.id===id);if(!p||viewerOpen)return;viewerOpen=true;
+function openModel(file,title,frameTitle,closeLabel){if(viewerOpen)return;viewerOpen=true;
  const v=document.createElement("div");v.id="viewer";
- v.innerHTML=`<div class="vbar"><button class="vback" data-act="closeproj">← Back to Research</button><span class="vt">${esc(p.title)}</span></div><iframe title="${esc(p.title)}" src="${esc(p.file)}"></iframe>`;
+ v.innerHTML=`<div class="vbar"><button class="vback" data-act="closeproj">${esc(closeLabel)}</button><span class="vt">${esc(title)}</span></div><iframe title="${esc(frameTitle)}" src="${esc(file)}"></iframe>`;
  document.body.appendChild(v);history.pushState({r:1},"")}
+function openProject(id){if(id==="board")return openBoard();const p=RESEARCH.find(x=>x.id===id);if(!p)return;openModel(p.file,p.title,p.frameTitle||p.title,"← Back to Research")}
 function closeProject(fromPop){const v=$("#viewer");if(!v)return;v.remove();viewerOpen=false;if(!fromPop&&history.state&&history.state.r)history.back()}
 window.addEventListener("popstate",()=>{if(viewerOpen)closeProject(true)});
 function render(){const y=scrollY,a=$("#app");
@@ -117,7 +122,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab]
  else if(d.act==="mode"){e.preventDefault();S.mode=S.mode==="up"?"in":"up";S.msg="";render()}
  else if(d.act==="out")await sb.auth.signOut();
  else if(d.act==="rename"){const n=$("#nm").value.trim();if(!n)return;const{error}=await sb.from("profiles").upsert({id:S.user.id,display_name:n,share_progress:S.share});
-  if(error)return toast("Couldn’t save");S.name=n;toast("Saved");loadGroup()}});
+  if(error)return toast("Couldn’t save");S.name=n;toast("Saved");loadGroup();try{await sb.from("research_posts").update({author_name:n}).eq("user_id",S.user.id)}catch(_){}}});
 document.addEventListener("change",async e=>{const t=e.target;
  if(t.dataset.i!==undefined)toggle(+t.dataset.i,t.checked);
  else if(t.id==="sh"){S.share=t.checked;await sb.from("profiles").upsert({id:S.user.id,display_name:S.name,share_progress:S.share});loadGroup()}
