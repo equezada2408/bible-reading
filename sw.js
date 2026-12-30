@@ -10,3 +10,4 @@ if(u.origin!==location.origin){if(!HOSTS.includes(u.hostname))return;
 e.respondWith(fetch(q).then(r=>{if(r.ok){const c=r.clone();caches.open(C).then(x=>x.put(q,c))}return r}).catch(()=>caches.match(q,{ignoreSearch:true})))});
 
 
+
