@@ -8,6 +8,3 @@ self.addEventListener("fetch",e=>{const q=e.request,u=new URL(q.url);if(q.method
 if(u.origin!==location.origin){if(!HOSTS.includes(u.hostname))return;
  e.respondWith(caches.match(q,{ignoreSearch:true}).then(m=>m||fetch(q).then(r=>{const c=r.clone();caches.open(C).then(x=>x.put(q,c));return r})));return}
 e.respondWith(fetch(q).then(r=>{if(r.ok){const c=r.clone();caches.open(C).then(x=>x.put(q,c))}return r}).catch(()=>caches.match(q,{ignoreSearch:true})))});
-
-
-
