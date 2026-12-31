@@ -10,5 +10,11 @@ const RESEARCH=[
    desc:"Turn and zoom the high priest's breastpiece. Tap any of the 12 stones, or the chains, rings and pouch, for details and Bible references.",
    scriptures:"Exodus 28:15-30; 39:8-21",
    frameTitle:"Interactive 3D model of the breastpiece",
-   file:"research/breastpiece-3d.html"}
+   file:"research/breastpiece-3d.html"},
+  {id:"offerings",
+   title:"Offerings in Leviticus",
+   desc:"Step through an animated presentation of the offerings made at the tabernacle. See what was brought, what the offerer needed to do, who received it, and what it means.",
+   scriptures:"Leviticus 1-7",
+   frameTitle:"Animated presentation of the offerings in Leviticus",
+   file:"research/offerings.html"}
 ];
