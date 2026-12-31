@@ -2,9 +2,9 @@
 const RESEARCH=[
   {id:"tabernacle",
    title:"The Tabernacle in 3D",
-   desc:"Explore an interactive 3D model of the tabernacle. Switch between four views, tap the numbered markers, including Aaron the high priest, and watch the priests walk the courtyard.",
+   desc:"Explore an interactive 3D model of the tabernacle. Switch between five views, including the camp of Israel around the tabernacle, tap the numbered markers, and watch the priests walk the courtyard. The sky follows your device clock, with a pillar of cloud by day and a pillar of fire by night.",
    scriptures:"Exodus 25-31, 35-40",
-   file:"research/tabernacle.html?v=3"},
+   file:"research/tabernacle.html?v=5"},
   {id:"breastpiece-3d",
    title:"The Breastpiece of Judgment in 3D",
    desc:"Turn and zoom the high priest's breastpiece. Tap any of the 12 stones, or the chains, rings and pouch, for details and Bible references.",
@@ -16,5 +16,11 @@ const RESEARCH=[
    desc:"Step through an animated presentation of the offerings made at the tabernacle. See what was brought, what the offerer needed to do, who received it, and what it means.",
    scriptures:"Leviticus 1-7",
    frameTitle:"Animated presentation of the offerings in Leviticus",
-   file:"research/offerings.html"}
+   file:"research/offerings.html"},
+  {id:"camp",
+   title:"The Camp of Israel",
+   desc:"See how the twelve tribes camped around the tent of meeting. Switch between the camp layout, the census numbers for each tribe, and the order in which the camps broke camp, then watch them set out.",
+   scriptures:"Numbers 1-3; 10:11-28",
+   frameTitle:"Interactive map of the camp of Israel",
+   file:"research/camp.html"}
 ];
