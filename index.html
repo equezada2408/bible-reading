@@ -39,7 +39,7 @@ nav button{background:none;color:var(--mut);border-radius:0;padding:12px 4px;fon
 #viewer iframe{flex:1;width:100%;border:0;display:block;margin-bottom:env(safe-area-inset-bottom);background:#120f0c}
 </style></head><body><div id="app"></div><div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="schedule.js"></script><script src="summaries.js"></script><script src="research.js"></script><script src="board.js"></script><script src="config.js"></script>
+<script src="schedule.js"></script><script src="summaries.js"></script><script src="research.js"></script><script src="board.js"></script><script src="books.js"></script><script src="config.js"></script>
 <script>
 const sb=supabase.createClient(CONFIG.url,CONFIG.anonKey);
 const{ITEMS,DAYS,START}=SCHEDULE,N=ITEMS.length,LAST=Math.ceil(N/2);
@@ -73,6 +73,7 @@ function viewToday(){const c=S.done.size,pct=Math.round(c/N*100),n=todayN(),k=st
  <div class="card"><div class="big">${pct}%</div><div class="bar" style="margin:12px 0"><div style="width:${pct}%"></div></div>
  <div class="stats"><div><b>${c}</b><span class="muted">completed</span></div><div><b>${N-c}</b><span class="muted">remaining</span></div><div><b>${k.cur}</b><span class="muted">day streak</span></div><div><b>${k.best}</b><span class="muted">best streak</span></div></div></div>
  ${nxt!==undefined?`<button data-jump="${Math.floor(nxt/2)+1}">Continue reading →</button>`:""}
+ ${booksCard()}
  <h2>${n>=1?"Today":"First day"}</h2>${card(DAYS[dn-1])}<p class="legend"><i class="d" style="font-style:normal">◆</i> Historical overview of Israel &nbsp; <i class="b" style="font-style:normal">●</i> Growth of the Christian congregation</p></main>`}
 function viewSched(){const f=S.filter;let h="",cm="";
  for(const d of DAYS){const done=dayDone(d);if(f==="done"&&!done)continue;if(f==="todo"&&(done||!d.a.length))continue;
@@ -118,6 +119,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab]
  const d=t.dataset;if(d.tab){S.scroll[S.tab]=scrollY;S.tab=d.tab;render();scrollTo(0,S.scroll[d.tab]||0);if(d.tab==="group")loadGroup()}
  else if(d.open)openProject(d.open)
  else if(d.act==="closeproj")closeProject()
+ else if(d.act==="books")openBooks()
  else if(d.filter){S.filter=d.filter;render()}else if(d.jump)jump(+d.jump);
  else if(d.act==="mode"){e.preventDefault();S.mode=S.mode==="up"?"in":"up";S.msg="";render()}
  else if(d.act==="out")await sb.auth.signOut();

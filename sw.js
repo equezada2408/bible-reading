@@ -1,4 +1,4 @@
-const C="bible-v9",F=["./","index.html","schedule.js","summaries.js","research.js","board.js","config.js","manifest.json","icon.svg","research/tabernacle.html","research/breastpiece-3d.html","research/offerings.html"];
+const C="bible-v10",F=["./","index.html","schedule.js","summaries.js","research.js","board.js","books.js","config.js","manifest.json","icon.svg","research/tabernacle.html","research/breastpiece-3d.html","research/offerings.html"];
 // Script libraries that research projects load from a CDN. Saved on first visit so projects work offline.
 const CDN=["https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js","https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"];
 const HOSTS=["cdn.jsdelivr.net","cdnjs.cloudflare.com"];
